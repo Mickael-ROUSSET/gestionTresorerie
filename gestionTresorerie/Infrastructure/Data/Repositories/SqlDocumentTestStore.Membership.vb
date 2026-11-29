@@ -177,6 +177,7 @@ Partial Public NotInheritable Class SqlDocumentTestStore
             "UPDATE dbo.Documents SET idMvtDoc=CONVERT(int,SCOPE_IDENTITY()),dateModif=GETDATE() WHERE idDoc=@doc;"
         Using cmd As New SqlCommand(sql, cn, tx)
             cmd.Parameters.AddWithValue("@doc", idDoc)
+            cmd.Parameters.Add("@tiersValide", SqlDbType.Int).Value = If(tiersValide.HasValue, CObj(tiersValide.GetValueOrDefault()), DBNull.Value)
             cmd.Parameters.AddWithValue("@cat", p.IdCategorie.Value)
             cmd.Parameters.Add("@sous", SqlDbType.Int).Value = If(p.IdSousCategorie.HasValue, CObj(p.IdSousCategorie.GetValueOrDefault()), DBNull.Value)
             cmd.Parameters.AddWithValue("@montant", Math.Abs(montant))
