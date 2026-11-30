@@ -38,6 +38,44 @@ Public Class RevueTiersTests
                 vue.SelectedItem=libelle
                 Assert.AreEqual(libelle,vue.Text)
             Next
+            Dim layout=fenetre.Controls.OfType(Of System.Windows.Forms.TableLayoutPanel)().Single()
+            Dim liste=layout.Controls.OfType(Of System.Windows.Forms.DataGridView)().Single()
+            Assert.AreEqual(System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill,liste.AutoSizeColumnsMode)
+            Assert.IsTrue(liste.AllowUserToResizeColumns)
+            Dim largeur=liste.Columns(0).Width
+            fenetre.Width+=200
+            fenetre.PerformLayout()
+            Assert.IsTrue(liste.Columns(0).Width>largeur)
+
+            Dim grille=layout.Controls.OfType(Of System.Windows.Forms.GroupBox)().Single().Controls.OfType(Of System.Windows.Forms.DataGridView)().Single()
+            Dim exemple As New DataTable()
+            exemple.Columns.Add("cheminDoc")
+            Dim image=IO.Path.Combine(IO.Path.GetTempPath(),Guid.NewGuid().ToString("N") & ".png")
+            Try
+                Using miniature As New System.Drawing.Bitmap(2,2)
+                    miniature.Save(image,System.Drawing.Imaging.ImageFormat.Png)
+                End Using
+                exemple.Rows.Add(image)
+                grille.DataSource=exemple
+                Dim cellule=grille.Rows(0).Cells("Document")
+                Assert.AreEqual(IO.Path.GetFileName(image),CStr(cellule.FormattedValue))
+                Assert.AreEqual(image,CStr(cellule.Value))
+                Dim apercuOuvert=False
+                Using minuterie As New System.Windows.Forms.Timer With {.Interval=100}
+                    AddHandler minuterie.Tick, Sub()
+                        Dim apercu=System.Windows.Forms.Application.OpenForms.OfType(Of FrmDocumentFilePreview)().FirstOrDefault()
+                        If apercu IsNot Nothing Then
+                            apercuOuvert=True
+                            apercu.Close()
+                        End If
+                    End Sub
+                    minuterie.Start()
+                    GetType(System.Windows.Forms.DataGridView).GetMethod("OnCellContentClick",Reflection.BindingFlags.NonPublic Or Reflection.BindingFlags.Instance).Invoke(grille,{New System.Windows.Forms.DataGridViewCellEventArgs(cellule.ColumnIndex,0)})
+                End Using
+                Assert.IsTrue(apercuOuvert)
+            Finally
+                IO.File.Delete(image)
+            End Try
             fenetre.Close()
         End Using
     End Sub

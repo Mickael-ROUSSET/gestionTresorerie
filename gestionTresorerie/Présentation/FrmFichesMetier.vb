@@ -14,6 +14,9 @@ Friend Class FrmFichesMetier
         If Not cles.ContainsKey(nomTable) Then Throw New ArgumentException("Table inconnue.")
         cs=connexion
         table=nomTable
+        If table="Tiers" OrElse table="Coordonnees" OrElse table="ParticipantMdN" Then
+            grille.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill
+        End If
         Text=titre & " — " & New SqlConnectionStringBuilder(cs).InitialCatalog
         Width=1080
         Height=590

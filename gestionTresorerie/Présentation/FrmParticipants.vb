@@ -7,7 +7,7 @@ Imports System.IO
 Friend Class FrmParticipants
     Inherits Form
     Private ReadOnly mode,annee,activite,role As New ComboBox With {.DropDownStyle=ComboBoxStyle.DropDownList,.Width=150}
-    Private ReadOnly liste,details,documents As New DataGridView With {.Dock=DockStyle.Fill,.ReadOnly=True,.AllowUserToAddRows=False,.AllowUserToDeleteRows=False,.MultiSelect=False,.SelectionMode=DataGridViewSelectionMode.FullRowSelect,.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.DisplayedCells}
+    Private ReadOnly liste,details,documents As New DataGridView With {.Dock=DockStyle.Fill,.ReadOnly=True,.AllowUserToAddRows=False,.AllowUserToDeleteRows=False,.MultiSelect=False,.SelectionMode=DataGridViewSelectionMode.FullRowSelect,.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill}
     Private ReadOnly total As New Label With {.AutoSize=True,.Margin=New Padding(8)}
     Private ReadOnly connexion As SqlConnection
     Private coord As DataTable
@@ -22,6 +22,7 @@ Friend Class FrmParticipants
         coord=RevueTiers.Lire(cn)
         ChargerInscriptions()
         Dim layout As New TableLayoutPanel With {.Dock=DockStyle.Fill,.RowCount=4,.ColumnCount=1}
+        layout.ColumnStyles.Add(New ColumnStyle(SizeType.Percent,100))
         layout.RowStyles.Add(New RowStyle(SizeType.Absolute,78))
         For Each poids In {50,25,25}
             layout.RowStyles.Add(New RowStyle(SizeType.Percent,poids))
@@ -53,7 +54,7 @@ Friend Class FrmParticipants
         onglets.TabPages.Add(historique)
         historique.Controls.Add(grilleHistorique)
         layout.Controls.Add(onglets)
-        Dim justificatifs As New GroupBox With {.Text="Documents du tiers · double-cliquez pour ouvrir",.Dock=DockStyle.Fill}
+        Dim justificatifs As New GroupBox With {.Text="Documents du tiers · cliquez sur le nom pour ouvrir",.Dock=DockStyle.Fill}
         justificatifs.Controls.Add(documents)
         layout.Controls.Add(justificatifs)
         mode.Items.AddRange(New Object() {"Synthèse des tiers","Par activité","Par année"})
@@ -68,7 +69,7 @@ Friend Class FrmParticipants
         AddHandler activite.SelectedIndexChanged,Sub() ActualiserRoles()
         AddHandler role.SelectedIndexChanged,Sub() ActualiserListe()
         AddHandler liste.SelectionChanged,Sub() ActualiserDetail()
-        AddHandler documents.CellDoubleClick,AddressOf OuvrirPiece
+        ConfigurerLienDocument(documents)
         mode.SelectedIndex=0
     End Sub
 
@@ -76,8 +77,10 @@ Friend Class FrmParticipants
         Try
             Using dossiers=Charger(connexion,"SELECT v.DocumentId,v.dateDoc,v.cheminDoc,v.TiersId,d.metaDonnees FROM dbo.VueInscriptionsAVerifier v JOIN dbo.Documents d ON d.idDoc=v.DocumentId ORDER BY v.dateDoc DESC"),
                   fenetre As New Form With {.Text="Bulletins dont la participation reste à vérifier",.Width=850,.Height=420,.StartPosition=FormStartPosition.CenterParent},
-                  grille As New DataGridView With {.Dock=DockStyle.Fill,.DataSource=dossiers,.ReadOnly=True,.AllowUserToAddRows=False,.SelectionMode=DataGridViewSelectionMode.FullRowSelect},
+                  grille As New DataGridView With {.Dock=DockStyle.Fill,.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,.ReadOnly=True,.AllowUserToAddRows=False,.SelectionMode=DataGridViewSelectionMode.FullRowSelect},
                   valider As New Button With {.Dock=DockStyle.Bottom,.Text="Examiner le bulletin sélectionné",.DialogResult=DialogResult.OK}
+                ConfigurerLienDocument(grille)
+                grille.DataSource=dossiers
                 fenetre.Controls.Add(grille)
                 fenetre.Controls.Add(valider)
                 If fenetre.ShowDialog(Me)<>DialogResult.OK OrElse grille.CurrentRow Is Nothing Then Return
@@ -145,7 +148,7 @@ Friend Class FrmParticipants
         End Using
     End Sub
 
-    Private ReadOnly grilleHistorique As New DataGridView With {.Dock=DockStyle.Fill,.ReadOnly=True,.AllowUserToAddRows=False,.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.DisplayedCells}
+    Private ReadOnly grilleHistorique As New DataGridView With {.Dock=DockStyle.Fill,.ReadOnly=True,.AllowUserToAddRows=False,.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill}
     Private Shared Function Charger(cn As SqlConnection,sql As String) As DataTable
         Using cmd As New SqlCommand(sql,cn), reader=cmd.ExecuteReader()
             Dim t As New DataTable()
@@ -215,9 +218,30 @@ Friend Class FrmParticipants
         documents.DataSource=New DataView(pieces,filtre,"dateDoc DESC",DataViewRowState.CurrentRows)
     End Sub
 
+    Private Sub ConfigurerLienDocument(grille As DataGridView)
+        Dim lien As New DataGridViewLinkColumn With {
+            .Name="Document", .HeaderText="Document", .DataPropertyName="cheminDoc",
+            .FillWeight=260, .ReadOnly=True, .TrackVisitedState=False,
+            .SortMode=DataGridViewColumnSortMode.Automatic}
+        grille.Columns.Add(lien)
+        AddHandler grille.CellFormatting, Sub(sender, e)
+            If e.RowIndex>=0 AndAlso e.ColumnIndex=lien.Index Then
+                e.Value=Path.GetFileName(Convert.ToString(e.Value))
+                e.FormattingApplied=True
+            End If
+        End Sub
+        AddHandler grille.CellToolTipTextNeeded, Sub(sender, e)
+            If e.RowIndex>=0 AndAlso e.ColumnIndex=lien.Index Then
+                e.ToolTipText=Convert.ToString(grille.Rows(e.RowIndex).Cells(e.ColumnIndex).Value)
+            End If
+        End Sub
+        AddHandler grille.CellContentClick,AddressOf OuvrirPiece
+    End Sub
+
     Private Sub OuvrirPiece(sender As Object,e As DataGridViewCellEventArgs)
-        If e.RowIndex<0 Then Return
-        Dim chemin=CStr(documents.Rows(e.RowIndex).Cells("cheminDoc").Value)
+        Dim grille=DirectCast(sender,DataGridView)
+        If e.RowIndex<0 OrElse e.ColumnIndex<0 OrElse grille.Columns(e.ColumnIndex).Name<>"Document" Then Return
+        Dim chemin=Convert.ToString(grille.Rows(e.RowIndex).Cells(e.ColumnIndex).Value)
         If Not File.Exists(chemin) OrElse Not DocumentFilePreview.Supports(chemin) Then
             MessageBox.Show(Me,"Pièce inaccessible ou format non pris en charge.")
             Return
