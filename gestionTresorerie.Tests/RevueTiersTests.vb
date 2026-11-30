@@ -42,10 +42,18 @@ Public Class RevueTiersTests
             Dim liste=layout.Controls.OfType(Of System.Windows.Forms.DataGridView)().Single()
             Assert.AreEqual(System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill,liste.AutoSizeColumnsMode)
             Assert.IsTrue(liste.AllowUserToResizeColumns)
-            Dim largeur=liste.Columns(0).Width
-            fenetre.Width+=200
-            fenetre.PerformLayout()
-            Assert.IsTrue(liste.Columns(0).Width>largeur)
+            fenetre.Width=600
+            System.Windows.Forms.Application.DoEvents()
+            Dim largeur=liste.Columns.GetColumnsWidth(System.Windows.Forms.DataGridViewElementStates.Visible)
+            fenetre.Width=780
+            System.Windows.Forms.Application.DoEvents()
+            Dim largeurApres=liste.Columns.GetColumnsWidth(System.Windows.Forms.DataGridViewElementStates.Visible)
+            Assert.IsTrue(largeurApres>largeur,$"Colonnes {largeur} → {largeurApres}, grille {liste.ClientSize.Width}, fenêtre {fenetre.Width}")
+            Assert.IsTrue(Math.Abs(liste.ClientSize.Width-liste.RowHeadersWidth-largeurApres)<=System.Windows.Forms.SystemInformation.VerticalScrollBarWidth+4)
+            Dim colonne=liste.Columns(1)
+            Dim avant=colonne.Width
+            colonne.Width=avant+20
+            Assert.IsTrue(colonne.Width>avant)
 
             Dim grille=layout.Controls.OfType(Of System.Windows.Forms.GroupBox)().Single().Controls.OfType(Of System.Windows.Forms.DataGridView)().Single()
             Dim exemple As New DataTable()
